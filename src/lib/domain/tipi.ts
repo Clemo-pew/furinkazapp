@@ -116,3 +116,23 @@ export interface Incontro {
   note: string | null;
   punti: Punto[];
 }
+
+/** Un'opzione di un sondaggio; `foto` è il percorso nello spazio "sondaggi" (<dojo>/<file>). */
+export interface OpzioneSondaggio {
+  id: string;
+  testo: string;
+  foto: string | null;
+  ordine: number;
+}
+
+/** Un sondaggio con le sue opzioni (in ordine). */
+export interface Sondaggio {
+  id: string;
+  domanda: string;
+  descrizione: string | null;
+  scelta_multipla: boolean;
+  chiude_il: string | null;
+  chiuso: boolean;
+  created_at: string;
+  opzioni: OpzioneSondaggio[];
+}

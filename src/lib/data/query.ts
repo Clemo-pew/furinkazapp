@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
-import type { Allenamento, Atleta, CertificatoMedico, Comunicazione, Evento, Incontro, KataConosciuto, Misura, Valutazione } from "@/lib/domain/tipi";
+import type { Allenamento, Atleta, CertificatoMedico, Comunicazione, Evento, Incontro, KataConosciuto, Misura, Sondaggio, Valutazione } from "@/lib/domain/tipi";
+import type { RisultatoOpzione } from "@/lib/domain/sondaggi";
 
 // Tutte le letture dal database passano da qui: se cambia lo schema,
 // si aggiorna un solo file. I permessi (RLS) filtrano già cosa può vedere l'utente.
@@ -186,4 +187,69 @@ export async function noteAtleta(atletaId: string, riserva: string | null): Prom
   const { data, error } = await supabase.from("note_atleti").select("note").eq("atleta_id", atletaId).maybeSingle();
   if (error) return riserva;
   return (data?.note as string | undefined) ?? riserva;
+}
+
+const CAMPI_SONDAGGIO = "id, domanda, descrizione, scelta_multipla, chiude_il, chiuso, created_at, opzioni:opzioni_sondaggio(id, testo, foto, ordine)";
+const ordinaOpzioni = (s: Sondaggio) => ({ ...s, opzioni: [...(s.opzioni ?? [])].sort((a, b) => a.ordine - b.ordine) });
+
+/**
+ * Sondaggi del dojo con le opzioni e gli id di quelli in cui l'utente ha già votato.
+ * `null` se le tabelle non esistono ancora (migrazione 0014).
+ */
+export async function elencoSondaggi(dojoId: string, userId: string): Promise<{ sondaggi: Sondaggio[]; votati: string[] } | null> {
+  const supabase = await supabaseServer();
+  const [{ data, error }, { data: voti }] = await Promise.all([
+    supabase.from("sondaggi").select(CAMPI_SONDAGGIO).eq("dojo_id", dojoId).order("created_at", { ascending: false }).limit(100),
+    supabase.from("voti_sondaggio").select("sondaggio_id").eq("dojo_id", dojoId).eq("user_id", userId),
+  ]);
+  if (error) return null;
+  return {
+    sondaggi: (data as unknown as Sondaggio[]).map(ordinaOpzioni),
+    votati: [...new Set((voti ?? []).map((v) => v.sondaggio_id as string))],
+  };
+}
+
+export interface DettaglioSondaggio {
+  sondaggio: Sondaggio & { dojo_id: string };
+  /** Opzioni scelte dall'utente. */
+  miei: string[];
+  /** Vuoto finché l'utente non vota (tranne per lo staff e a sondaggio chiuso). */
+  risultati: RisultatoOpzione[];
+  /** Indirizzi temporanei (1 ora) delle foto, per percorso. */
+  foto: Record<string, string>;
+  /** Solo per lo staff: nomi di chi ha votato ogni opzione. */
+  nomi: Record<string, string[]>;
+}
+
+export async function leggiSondaggio(id: string, userId: string, staff: boolean): Promise<DettaglioSondaggio | null> {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("sondaggi").select(`dojo_id, ${CAMPI_SONDAGGIO}`).eq("id", id).maybeSingle();
+  if (!data) return null;
+  const sondaggio = ordinaOpzioni(data as unknown as Sondaggio) as Sondaggio & { dojo_id: string };
+  const percorsi = sondaggio.opzioni.map((o) => o.foto).filter((f): f is string => Boolean(f));
+
+  const [{ data: voti }, { data: risultati }, firmate] = await Promise.all([
+    supabase.from("voti_sondaggio").select("opzione_id, user_id").eq("sondaggio_id", id),
+    supabase.rpc("risultati_sondaggio", { p_sondaggio: id }),
+    percorsi.length ? supabase.storage.from("sondaggi").createSignedUrls(percorsi, 3600) : Promise.resolve({ data: [] }),
+  ]);
+  const tutti = (voti ?? []) as { opzione_id: string; user_id: string }[];
+  const foto: Record<string, string> = {};
+  for (const f of firmate.data ?? []) if (f.path && f.signedUrl) foto[f.path] = f.signedUrl;
+
+  const nomi: Record<string, string[]> = {};
+  if (staff && tutti.length) {
+    const ids = [...new Set(tutti.map((v) => v.user_id))];
+    const { data: profili } = await supabase.from("profili").select("id, nome").in("id", ids);
+    const nome = new Map((profili ?? []).map((p) => [p.id as string, (p.nome as string | null) || "Senza nome"]));
+    for (const v of tutti) (nomi[v.opzione_id] ??= []).push(nome.get(v.user_id) ?? "Senza nome");
+    for (const k in nomi) nomi[k].sort((a, b) => a.localeCompare(b, "it"));
+  }
+  return {
+    sondaggio,
+    miei: tutti.filter((v) => v.user_id === userId).map((v) => v.opzione_id),
+    risultati: (risultati ?? []) as RisultatoOpzione[],
+    foto,
+    nomi,
+  };
 }

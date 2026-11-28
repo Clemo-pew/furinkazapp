@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { contesto } from "@/lib/data/contesto";
-import { certificatiMedici, elencoAtleti, elencoComunicazioni, elencoEventi } from "@/lib/data/query";
+import { certificatiMedici, elencoAtleti, elencoComunicazioni, elencoEventi, elencoSondaggi } from "@/lib/data/query";
+import { aperto } from "@/lib/domain/sondaggi";
 import { perLaHome } from "@/lib/domain/bacheca";
 import { SchedaComunicazione } from "@/components/SchedaComunicazione";
 import { oggi } from "@/lib/domain/date";
@@ -21,6 +22,7 @@ const DESCRIZIONI: Record<string, string> = {
   "/kumite": "Incontri registrati punto per punto",
   "/diario": "Cosa abbiamo fatto in allenamento",
   "/kata": "Video di esecuzione dei kata",
+  "/sondaggi": "Vota le proposte del dojo",
   "/eventi": "Calendario di gare, stage ed esami",
   "/impostazioni": "Accessi, ruoli e inviti",
 };
@@ -28,12 +30,14 @@ const DESCRIZIONI: Record<string, string> = {
 export default async function Home() {
   const c = await contesto();
   const oggiStr = oggi();
-  const [eventi, certificati, atleti, comunicazioni] = await Promise.all([
+  const [eventi, certificati, atleti, comunicazioni, sondaggi] = await Promise.all([
     elencoEventi(c.dojo.id, oggiStr),
     c.staff || c.atletaId ? certificatiMedici(c.dojo.id, c.staff ? undefined : c.atletaId!) : Promise.resolve([]),
     c.staff ? elencoAtleti(c.dojo.id) : Promise.resolve([]),
     elencoComunicazioni(c.dojo.id),
+    elencoSondaggi(c.dojo.id, c.userId),
   ]);
+  const daVotare = (sondaggi?.sondaggi ?? []).filter((s) => aperto(s, oggiStr) && !sondaggi!.votati.includes(s.id));
   const inBacheca = perLaHome(comunicazioni ?? [], oggiStr);
   const vicini = promemoria(eventi ?? [], oggiStr);
 
@@ -60,6 +64,23 @@ export default async function Home() {
             <Link className="btn small" href="/bacheca">Tutte le comunicazioni</Link>
           </div>
           {inBacheca.map((x) => <SchedaComunicazione key={x.id} c={x} staff={false} />)}
+        </section>
+      )}
+
+      {daVotare.length > 0 && (
+        <section className="stack-s">
+          <div className="testata">
+            <h3>Sondaggi da votare</h3>
+            <Link className="btn small" href="/sondaggi">Tutti i sondaggi</Link>
+          </div>
+          <div className="list">
+            {daVotare.slice(0, 3).map((s) => (
+              <Link key={s.id} href={`/sondaggi/${s.id}`} className="riga-sondaggio">
+                <b style={{ overflowWrap: "anywhere" }}>{s.domanda}</b>
+                <span className="chip da-votare">Vota</span>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 

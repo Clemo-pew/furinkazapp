@@ -13,6 +13,13 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
+  -- versione minima dello spazio file (storage) di Supabase, con le regole di sicurezza attive
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, owner uuid default auth.uid());
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated;
+  grant all on storage.objects to authenticated;
 `);
 await db.exec(sql);
 await db.exec(`
@@ -194,6 +201,41 @@ ok((await as("A", `update consensi_privacy set consenso_salute=false where versi
 ok((await as("C", `select count(*)::int n from consensi_privacy where user_id=$1`, [U.A])).rows[0].n === 1, "l'amministratore vede i consensi del dojo");
 ok((await as("C", `update consensi_privacy set consenso_salute=true where user_id=$1 returning user_id`, [U.A])).rows.length === 0, "lo staff non può cambiare il consenso di un altro");
 ok((await as("X", `select count(*)::int n from consensi_privacy where dojo_id=$1`, [dojo])).rows[0].n === 0, "un estraneo non vede i consensi");
+
+// sondaggi
+const sond = (await as("I", `insert into sondaggi (dojo_id, domanda, scelta_multipla) values ($1,'Dove facciamo la cena di Natale?',true) returning id`, [dojo])).rows[0].id;
+const [op1, op2, op3] = (await as("I", `insert into opzioni_sondaggio (sondaggio_id, dojo_id, testo, foto, ordine) values ($1,$2,'Pizzeria','${dojo}/pizza.jpg',0), ($1,$2,'Trattoria',null,1), ($1,$2,'Sushi',null,2) returning id`, [sond, dojo])).rows.map((r) => r.id);
+await throws(() => as("A", `insert into sondaggi (dojo_id, domanda) values ($1,'x')`, [dojo]), "l'allievo non crea sondaggi");
+ok((await as("A", `select count(*)::int n from opzioni_sondaggio where sondaggio_id=$1`, [sond])).rows[0].n === 3, "l'allievo vede le opzioni");
+ok((await as("A", `select * from risultati_sondaggio($1)`, [sond])).rows.length === 0, "prima di votare l'allievo non vede i risultati");
+await as("A", `select vota_sondaggio($1, $2)`, [sond, [op1, op2]]);
+ok((await as("A", `select count(*)::int n from voti_sondaggio where sondaggio_id=$1`, [sond])).rows[0].n === 2, "l'allievo vota due opzioni");
+await as("A", `select vota_sondaggio($1, $2)`, [sond, [op3]]);
+ok((await as("A", `select opzione_id from voti_sondaggio where sondaggio_id=$1`, [sond])).rows.map((r) => r.opzione_id).join() === op3, "l'allievo cambia il voto");
+await as("I", `select vota_sondaggio($1, $2)`, [sond, [op1, op3]]);
+const ris = (await as("A", `select * from risultati_sondaggio($1)`, [sond])).rows;
+ok(ris.length === 3 && ris.find((r) => r.opzione_id === op3).voti === 2 && ris[0].votanti === 2, "dopo il voto l'allievo vede conteggi e votanti");
+ok((await as("A", `select count(*)::int n from voti_sondaggio`)).rows[0].n === 1, "l'allievo non vede i voti degli altri");
+ok((await as("C", `select count(*)::int n from voti_sondaggio where sondaggio_id=$1`, [sond])).rows[0].n === 3, "l'amministratore vede chi ha votato cosa");
+await throws(() => as("A", `insert into voti_sondaggio (sondaggio_id, opzione_id, dojo_id, user_id) values ($1,$2,$3,$4)`, [sond, op1, dojo, U.I]), "non si vota per conto di un altro");
+const altro = (await as("I", `insert into sondaggi (dojo_id, domanda, scelta_multipla) values ($1,'Una sola?',false) returning id`, [dojo])).rows[0].id;
+const [b1, b2] = (await as("I", `insert into opzioni_sondaggio (sondaggio_id, dojo_id, testo) values ($1,$2,'Sì'), ($1,$2,'No') returning id`, [altro, dojo])).rows.map((r) => r.id);
+await throws(() => as("A", `select vota_sondaggio($1, $2)`, [altro, [b1, b2]]), "a scelta singola non si votano due opzioni");
+await throws(() => as("A", `select vota_sondaggio($1, $2)`, [sond, [b1]]), "non si vota un'opzione di un altro sondaggio");
+await as("I", `update sondaggi set chiuso=true where id=$1`, [sond]);
+await throws(() => as("A", `select vota_sondaggio($1, $2)`, [sond, [op1]]), "a sondaggio chiuso non si vota");
+ok((await as("A", `delete from voti_sondaggio where sondaggio_id=$1 returning opzione_id`, [sond])).rows.length === 0, "a sondaggio chiuso non si ritira il voto");
+await as("I", `update sondaggi set chiuso=false, chiude_il='2020-01-01' where id=$1`, [sond]);
+await throws(() => as("A", `select vota_sondaggio($1, $2)`, [sond, [op1]]), "dopo la data di chiusura non si vota");
+ok((await as("X", `select count(*)::int n from sondaggi where dojo_id=$1`, [dojo])).rows[0].n === 0, "un estraneo non vede i sondaggi");
+ok((await as("X", `select * from risultati_sondaggio($1)`, [sond])).rows.length === 0, "un estraneo non vede i risultati");
+// foto
+ok((await as("I", `insert into storage.objects (bucket_id, name) values ('sondaggi', $1) returning id`, [`${dojo}/pizza.jpg`])).rows.length === 1, "l'istruttore carica una foto");
+await throws(() => as("A", `insert into storage.objects (bucket_id, name) values ('sondaggi', $1)`, [`${dojo}/mia.jpg`]), "l'allievo non carica foto");
+ok((await as("A", `select count(*)::int n from storage.objects where bucket_id='sondaggi'`)).rows[0].n === 1, "l'allievo vede le foto del suo dojo");
+ok((await as("X", `select count(*)::int n from storage.objects where bucket_id='sondaggi'`)).rows[0].n === 0, "un estraneo non vede le foto");
+await throws(() => as("I", `insert into storage.objects (bucket_id, name) values ('sondaggi', 'senza-cartella.jpg')`), "una foto fuori dalla cartella del dojo è rifiutata");
+ok((await as("A", `delete from storage.objects where bucket_id='sondaggi' returning id`)).rows.length === 0, "l'allievo non elimina foto");
 
 // altra società: i dati restano separati
 const dojo2 = (await as("X", `select public.crea_dojo('Altro Dojo') as id`)).rows[0].id;

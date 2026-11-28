@@ -302,3 +302,35 @@ main.wrap + .piede { display: flex; justify-content: space-between; gap: 12px; p
 .consenso-scelta { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
 .consenso-scelta input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: var(--brand); }
 .consenso-obbligatorio { padding: 12px; border-radius: 10px; background: var(--soft); }
+
+/* sondaggi */
+.riga-sondaggio { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 16px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+.list > .riga-sondaggio:first-child { border-top: 0; }
+.riga-sondaggio:hover { background: var(--soft); }
+.chip.da-votare { color: var(--brand); border-color: var(--brand); }
+.chip.votato { color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, var(--line)); }
+.chip.chiuso { color: var(--muted); background: var(--soft); }
+.opzioni-sondaggio { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.opzione-sondaggio { border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); transition: border-color .15s, box-shadow .15s; }
+.opzione-sondaggio.votabile { cursor: pointer; }
+.opzione-sondaggio.votabile:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.opzione-sondaggio.votabile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.opzione-sondaggio.scelta { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.opzione-immagine { position: relative; aspect-ratio: 4 / 3; background: var(--soft); }
+.opzione-immagine img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ingrandisci { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 999px; border: 0; background: rgb(0 0 0 / .55); color: #fff; font-size: 1rem; cursor: pointer; }
+.opzione-corpo { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.spunta { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--line); display: inline-grid; place-items: center; font-size: .8rem; font-weight: 800; color: #fff; }
+.spunta.tonda { border-radius: 999px; }
+.scelta .spunta { background: var(--brand); border-color: var(--brand); }
+.percentuale { font-weight: 700; }
+.barra-voti { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.barra-voti span { display: block; height: 100%; background: color-mix(in srgb, var(--brand) 55%, var(--line)); border-radius: inherit; }
+.in-testa .barra-voti span { background: var(--gold); }
+.nomi-voti { font-size: .8rem; }
+.foto-grande { position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / .85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.foto-grande img { max-width: 100%; max-height: calc(100% - 60px); object-fit: contain; border-radius: 8px; }
+.opzione-modulo { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.opzione-foto { flex: none; width: 96px; height: 72px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; overflow: hidden; text-align: center; }
+.opzione-foto img { width: 100%; height: 100%; object-fit: cover; }
+.opzione-foto .hint { font-size: .72rem; }
