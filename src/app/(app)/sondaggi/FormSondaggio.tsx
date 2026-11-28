@@ -2,10 +2,15 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { creaSondaggio, scartaFoto } from "./azioni";
+import type { Sondaggio } from "@/lib/domain/tipi";
+import { salvaSondaggio, scartaFoto } from "./azioni";
 
 interface Riga {
   chiave: number;
+  /** Opzione già salvata (in modifica). */
+  id?: string;
+  /** La foto attuale è stata caricata in questo modulo (e va tolta se scartata). */
+  fotoNuova?: boolean;
   testo: string;
   foto: string | null;
   anteprima: string | null;
@@ -30,11 +35,23 @@ async function ridimensiona(file: File): Promise<Blob> {
   return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("Conversione non riuscita"))), "image/jpeg", 0.82));
 }
 
-export function FormSondaggio({ dojoId }: { dojoId: string }) {
-  const [stato, azione, attesa] = useActionState(creaSondaggio, undefined);
-  const prossima = useRef(3);
+interface Props {
+  dojoId: string;
+  /** In modifica: il sondaggio con gli indirizzi delle sue foto. */
+  sondaggio?: Sondaggio;
+  foto?: Record<string, string>;
+  /** Numero di persone che hanno già votato (in modifica). */
+  votanti?: number;
+}
+
+export function FormSondaggio({ dojoId, sondaggio, foto = {}, votanti = 0 }: Props) {
+  const [stato, azione, attesa] = useActionState(salvaSondaggio, undefined);
   const nuova = (chiave: number): Riga => ({ chiave, testo: "", foto: null, anteprima: null, caricamento: false });
-  const [righe, setRighe] = useState<Riga[]>([nuova(1), nuova(2)]);
+  const iniziali: Riga[] = sondaggio
+    ? sondaggio.opzioni.map((o, i) => ({ chiave: i + 1, id: o.id, testo: o.testo, foto: o.foto, anteprima: o.foto ? foto[o.foto] ?? null : null, caricamento: false }))
+    : [nuova(1), nuova(2)];
+  const prossima = useRef(iniziali.length + 1);
+  const [righe, setRighe] = useState<Riga[]>(iniziali);
   const cambia = (chiave: number, dati: Partial<Riga>) => setRighe((rr) => rr.map((r) => (r.chiave === chiave ? { ...r, ...dati } : r)));
 
   async function scegliFoto(r: Riga, file: File | undefined) {
@@ -46,41 +63,55 @@ export function FormSondaggio({ dojoId }: { dojoId: string }) {
       const percorso = `${dojoId}/${crypto.randomUUID()}.jpg`;
       const { error } = await supabaseBrowser().storage.from("sondaggi").upload(percorso, blob, { contentType: "image/jpeg" });
       if (error) throw new Error(/bucket|not found/i.test(error.message) ? "Spazio foto mancante: esegui la migrazione 0014." : error.message);
-      if (r.foto) void scartaFoto([r.foto]);
-      if (r.anteprima) URL.revokeObjectURL(r.anteprima);
-      cambia(r.chiave, { foto: percorso, anteprima: URL.createObjectURL(blob), caricamento: false });
+      lascia(r);
+      cambia(r.chiave, { foto: percorso, fotoNuova: true, anteprima: URL.createObjectURL(blob), caricamento: false });
     } catch (e) {
       cambia(r.chiave, { caricamento: false, errore: `Foto non caricata: ${(e as Error).message}` });
     }
   }
 
+  /** Lascia la foto attuale: se caricata ora la si toglie subito, se già salvata la toglie il server al salvataggio. */
+  function lascia(r: Riga) {
+    if (!r.foto) return;
+    if (r.fotoNuova) {
+      void scartaFoto([r.foto]);
+      if (r.anteprima) URL.revokeObjectURL(r.anteprima);
+    }
+  }
+
   function togliFoto(r: Riga) {
-    if (r.foto) void scartaFoto([r.foto]);
-    if (r.anteprima) URL.revokeObjectURL(r.anteprima);
-    cambia(r.chiave, { foto: null, anteprima: null });
+    lascia(r);
+    cambia(r.chiave, { foto: null, fotoNuova: false, anteprima: null });
   }
 
   function togliRiga(r: Riga) {
-    togliFoto(r);
+    lascia(r);
     setRighe((rr) => rr.filter((x) => x.chiave !== r.chiave));
   }
 
   function annulla() {
-    const foto = righe.map((r) => r.foto).filter((f): f is string => Boolean(f));
-    if (foto.length) void scartaFoto(foto);
+    const nuove = righe.filter((r) => r.fotoNuova && r.foto).map((r) => r.foto!);
+    if (nuove.length) void scartaFoto(nuove);
   }
 
   const inCaricamento = righe.some((r) => r.caricamento);
 
   return (
     <form action={azione} className="card">
-      <input type="hidden" name="opzioni" value={JSON.stringify(righe.map((r) => ({ testo: r.testo, foto: r.foto })))} />
+      {sondaggio && <input type="hidden" name="id" value={sondaggio.id} />}
+      <input type="hidden" name="opzioni" value={JSON.stringify(righe.map((r) => ({ id: r.id ?? null, testo: r.testo, foto: r.foto })))} />
+      {votanti > 0 && (
+        <p className="hint" role="note">
+          ⚠ Hanno già votato {votanti === 1 ? "1 persona" : `${votanti} persone`}. Correggere testi e foto non tocca i voti;
+          se rimuovi un&apos;opzione, i voti dati a quella opzione vengono cancellati.
+        </p>
+      )}
       <div className="griglia">
         <label className="campo tutta">Domanda
-          <input id="domanda" name="domanda" required maxLength={300} placeholder="Es. Quale kimono ordiniamo per la squadra?" />
+          <input id="domanda" name="domanda" required maxLength={300} defaultValue={sondaggio?.domanda} placeholder="Es. Quale kimono ordiniamo per la squadra?" />
         </label>
         <label className="campo tutta">Descrizione (facoltativa)
-          <textarea id="descrizione" name="descrizione" rows={3} placeholder="Dettagli, prezzi, scadenze…" />
+          <textarea id="descrizione" name="descrizione" rows={3} defaultValue={sondaggio?.descrizione ?? ""} placeholder="Dettagli, prezzi, scadenze…" />
         </label>
       </div>
 
@@ -121,11 +152,11 @@ export function FormSondaggio({ dojoId }: { dojoId: string }) {
 
       <div className="griglia">
         <label className="bar tutta" style={{ fontSize: ".95rem", flexWrap: "nowrap" }}>
-          <input id="scelta_multipla" name="scelta_multipla" type="checkbox" defaultChecked style={{ width: "auto" }} />
+          <input id="scelta_multipla" name="scelta_multipla" type="checkbox" defaultChecked={sondaggio?.scelta_multipla ?? true} style={{ width: "auto" }} />
           <span><b>Scelta multipla</b> <span className="hint">· ognuno può votare più opzioni</span></span>
         </label>
         <label className="campo">Si vota fino al (facoltativo)
-          <input id="chiude_il" name="chiude_il" type="date" />
+          <input id="chiude_il" name="chiude_il" type="date" defaultValue={sondaggio?.chiude_il ?? ""} />
         </label>
         <p className="hint" style={{ alignSelf: "end" }}>Senza data resta aperto finché non lo chiudi tu.</p>
       </div>
@@ -133,9 +164,9 @@ export function FormSondaggio({ dojoId }: { dojoId: string }) {
       {stato?.errore && <p className="errore" role="alert">{stato.errore}</p>}
       <div className="bar">
         <span className="grow" />
-        <Link className="btn" href="/sondaggi" onClick={annulla}>Annulla</Link>
+        <Link className="btn" href={sondaggio ? `/sondaggi/${sondaggio.id}` : "/sondaggi"} onClick={annulla}>Annulla</Link>
         <button className="btn primary" disabled={attesa || inCaricamento}>
-          {inCaricamento ? "Carico le foto…" : attesa ? "Pubblico…" : "Pubblica sondaggio"}
+          {inCaricamento ? "Carico le foto…" : attesa ? "Salvo…" : sondaggio ? "Salva modifiche" : "Pubblica sondaggio"}
         </button>
       </div>
     </form>

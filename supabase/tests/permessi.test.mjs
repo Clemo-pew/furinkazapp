@@ -229,6 +229,13 @@ await as("I", `update sondaggi set chiuso=false, chiude_il='2020-01-01' where id
 await throws(() => as("A", `select vota_sondaggio($1, $2)`, [sond, [op1]]), "dopo la data di chiusura non si vota");
 ok((await as("X", `select count(*)::int n from sondaggi where dojo_id=$1`, [dojo])).rows[0].n === 0, "un estraneo non vede i sondaggi");
 ok((await as("X", `select * from risultati_sondaggio($1)`, [sond])).rows.length === 0, "un estraneo non vede i risultati");
+// modifica
+await throws(async () => { const r = await as("A", `update opzioni_sondaggio set testo='Hack' where id=$1 returning id`, [op1]); if (!r.rows.length) throw new Error("nessuna riga"); }, "l'allievo non modifica le opzioni");
+ok((await as("I", `update opzioni_sondaggio set testo='Pizzeria da Totò' where id=$1 returning id`, [op1])).rows.length === 1, "lo staff corregge un'opzione");
+ok((await as("I", `update sondaggi set domanda='Dove facciamo la cena?' where id=$1 returning id`, [sond])).rows.length === 1, "lo staff corregge la domanda");
+const votiPrima = (await as("C", `select count(*)::int n from voti_sondaggio where opzione_id=$1`, [op3])).rows[0].n;
+await as("I", `delete from opzioni_sondaggio where id=$1`, [op3]);
+ok(votiPrima > 0 && (await as("C", `select count(*)::int n from voti_sondaggio where opzione_id=$1`, [op3])).rows[0].n === 0, "togliendo un'opzione se ne cancellano i voti");
 // foto
 ok((await as("I", `insert into storage.objects (bucket_id, name) values ('sondaggi', $1) returning id`, [`${dojo}/pizza.jpg`])).rows.length === 1, "l'istruttore carica una foto");
 await throws(() => as("A", `insert into storage.objects (bucket_id, name) values ('sondaggi', $1)`, [`${dojo}/mia.jpg`]), "l'allievo non carica foto");
