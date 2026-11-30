@@ -21,7 +21,7 @@ Tecnologie: [Next.js](https://nextjs.org) (pubblicata su [Vercel](https://vercel
    Scegli la regione *Central EU (Frankfurt)* e annota la password del database.
 2. Quando il progetto è pronto apri **SQL Editor → New query**, incolla tutto il contenuto di
    `supabase/migrations/0001_schema_iniziale.sql` e premi **Run**. Deve comparire *Success*.
-   Ripeti, in ordine, con ogni altro file della cartella (`0002_valutazioni.sql`, `0003_atleti_vedono_squadra.sql`, `0004_diario_allenamenti.sql`, `0005_kata.sql`, `0006_allievo_plus.sql`, `0007_kata_video.sql`, `0008_misure_allievi.sql`, `0009_certificati_medici.sql`, `0010_eventi.sql`, `0011_bacheca.sql`, `0012_misure_riservate.sql`, `0013_consensi_privacy.sql`, `0014_sondaggi.sql`, …).
+   Ripeti, in ordine, con ogni altro file della cartella (`0002_valutazioni.sql`, `0003_atleti_vedono_squadra.sql`, `0004_diario_allenamenti.sql`, `0005_kata.sql`, `0006_allievo_plus.sql`, `0007_kata_video.sql`, `0008_misure_allievi.sql`, `0009_certificati_medici.sql`, `0010_eventi.sql`, `0011_bacheca.sql`, `0012_misure_riservate.sql`, `0013_consensi_privacy.sql`, `0014_sondaggi.sql`, `0015_notifiche.sql`, …).
 3. Apri **Project Settings → API** e copia i valori **Project URL** e **anon public key**
    (nei progetti nuovi si chiama *publishable key*): servono al punto 3.
 
@@ -36,6 +36,7 @@ Tecnologie: [Next.js](https://nextjs.org) (pubblicata su [Vercel](https://vercel
    - `NEXT_PUBLIC_SUPABASE_URL` = il Project URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = la anon / publishable key
    - `SUPABASE_SERVICE_ROLE_KEY` = la chiave segreta (vedi «Accessi degli atleti» sotto)
+   - `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` = le chiavi delle notifiche push (vedi «Notifiche» sotto)
 3. Premi **Deploy**. Alla fine ricevi un indirizzo tipo `furinkazapp.vercel.app`.
 
 ### 4. Disattivare le email di conferma
@@ -200,3 +201,16 @@ sono salvate negli incontri registrati.
 - **Più società**: l'utente può appartenere a più dojo e `contesto.ts` legge il dojo scelto
   dal cookie `dojo_attivo`; manca solo il selettore nell'intestazione.
 - **Note sull'atleta** e **archiviazione** di chi non si allena più sono già presenti.
+
+## Notifiche
+
+Le notifiche arrivano sul telefono con il sistema "Web Push" del browser: gratis, senza email e senza app store.
+
+1. Genera una coppia di chiavi (una volta sola): `npx web-push generate-vapid-keys`.
+2. Su Vercel → **Settings → Environment Variables** aggiungi `VAPID_PUBLIC_KEY` (Public Key) e `VAPID_PRIVATE_KEY` (Private Key), poi **Redeploy**.
+   Non cambiare più le chiavi: chi ha già attivato le notifiche dovrebbe riattivarle.
+3. Ognuno le attiva dal proprio telefono: campanella 🔔 → **Attiva notifiche**.
+   Su iPhone/iPad (iOS 16.4+) prima va aggiunta l'app alla schermata Home da Safari (Condividi → Aggiungi alla schermata Home).
+
+Partono una notifica a ogni nuovo avviso in bacheca, evento in calendario e sondaggio (si può togliere la spunta nel modulo),
+e i messaggi personalizzati che l'amministratore invia da Notifiche → **Invia un messaggio**.

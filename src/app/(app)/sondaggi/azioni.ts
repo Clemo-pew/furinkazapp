@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { contesto, contestoStaff } from "@/lib/data/contesto";
 import { validaOpzioni } from "@/lib/domain/sondaggi";
 import { supabaseServer } from "@/lib/supabase/server";
+import { notifica } from "@/lib/notifiche";
+import { notificaSondaggio } from "@/lib/domain/notifiche";
 
 export type Esito = { errore?: string } | undefined;
 
@@ -13,7 +15,7 @@ const manca = (m: string) => /sondagg/.test(m) && /does not exist|Could not find
 function aggiorna(id?: string) {
   revalidatePath("/sondaggi");
   if (id) revalidatePath(`/sondaggi/${id}`);
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -59,6 +61,8 @@ export async function salvaSondaggio(_: Esito, form: FormData): Promise<Esito> {
       await supabase.from("sondaggi").delete().eq("id", data.id);
       return { errore: e2.message };
     }
+    if (form.get("notifica") === "on")
+      await notifica({ dojoId: c.dojo.id, ...notificaSondaggio(data.id, domanda, chiude_il), autoreNome: c.nomeUtente }, { escludi: c.userId });
     aggiorna();
     redirect(`/sondaggi/${data.id}`);
   }

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { CasellaNotifica } from "@/components/CasellaNotifica";
 import { useActionState, useState, useTransition } from "react";
 import type { Comunicazione } from "@/lib/domain/tipi";
 import { eliminaComunicazione, salvaComunicazione } from "./azioni";
@@ -28,6 +29,7 @@ export function FormComunicazione({ comunicazione }: { comunicazione?: Comunicaz
         </label>
         <p className="hint" style={{ alignSelf: "end" }}>Dopo questa data passa tra le comunicazioni passate.</p>
       </div>
+      {!comunicazione && <CasellaNotifica cosa="arriva sul telefono di chi ha attivato le notifiche" />}
       {stato?.errore && <p className="errore" role="alert">{stato.errore}</p>}
       <div className="bar">
         {comunicazione && (

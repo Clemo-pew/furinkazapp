@@ -11,6 +11,8 @@ import { statoCertificato } from "@/lib/domain/certificato";
 import { MENU } from "@/lib/navigazione";
 import { SchedaEvento } from "@/components/SchedaEvento";
 import { Certificato } from "@/components/Certificato";
+import { AttivaNotifiche } from "@/components/AttivaNotifiche";
+import { chiavePubblicaPush } from "@/lib/notifiche";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -56,6 +58,8 @@ export default async function Home() {
   return (
     <>
       <h1>{c.nomeUtente ? `Ciao, ${c.nomeUtente.split(" ")[0]}` : "Benvenuto"}</h1>
+
+      <AttivaNotifiche chiavePubblica={chiavePubblicaPush()} compatto />
 
       {inBacheca.length > 0 && (
         <section className="stack-s">

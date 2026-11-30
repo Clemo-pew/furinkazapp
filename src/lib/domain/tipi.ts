@@ -136,3 +136,16 @@ export interface Sondaggio {
   created_at: string;
   opzioni: OpzioneSondaggio[];
 }
+
+/** Una notifica del dojo (vedi domain/notifiche.ts). */
+export interface Notifica {
+  id: string;
+  tipo: "bacheca" | "evento" | "sondaggio" | "messaggio";
+  titolo: string;
+  testo: string | null;
+  url: string | null;
+  destinatari: "tutti" | "allievi" | "staff";
+  autore_nome: string | null;
+  created_by: string | null;
+  created_at: string;
+}

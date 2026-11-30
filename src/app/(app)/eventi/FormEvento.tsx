@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { CasellaNotifica } from "@/components/CasellaNotifica";
 import { useActionState, useState, useTransition } from "react";
 import { TIPI_EVENTO } from "@/lib/domain/eventi";
 import type { Evento } from "@/lib/domain/tipi";
@@ -43,6 +44,7 @@ export function FormEvento({ evento, dataPredefinita }: { evento?: Evento; dataP
             placeholder={"Es.\nCategorie: esordienti, cadetti, juniores\nIscrizioni entro il 10/11\nRitrovo in palestra alle 7:30"} />
         </label>
       </div>
+      {!evento && <CasellaNotifica cosa="arriva sul telefono di chi ha attivato le notifiche" />}
       {stato?.errore && <p className="errore" role="alert">{stato.errore}</p>}
       <div className="bar">
         {evento && (

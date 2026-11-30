@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { CasellaNotifica } from "@/components/CasellaNotifica";
 import { useActionState, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Sondaggio } from "@/lib/domain/tipi";
@@ -161,6 +162,7 @@ export function FormSondaggio({ dojoId, sondaggio, foto = {}, votanti = 0 }: Pro
         <p className="hint" style={{ alignSelf: "end" }}>Senza data resta aperto finché non lo chiudi tu.</p>
       </div>
 
+      {!sondaggio && <CasellaNotifica cosa="arriva sul telefono di chi ha attivato le notifiche" />}
       {stato?.errore && <p className="errore" role="alert">{stato.errore}</p>}
       <div className="bar">
         <span className="grow" />

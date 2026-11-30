@@ -244,6 +244,27 @@ ok((await as("X", `select count(*)::int n from storage.objects where bucket_id='
 await throws(() => as("I", `insert into storage.objects (bucket_id, name) values ('sondaggi', 'senza-cartella.jpg')`), "una foto fuori dalla cartella del dojo è rifiutata");
 ok((await as("A", `delete from storage.objects where bucket_id='sondaggi' returning id`)).rows.length === 0, "l'allievo non elimina foto");
 
+// notifiche
+await as("I", `insert into notifiche (dojo_id, tipo, titolo, url) values ($1,'bacheca','Palestra chiusa','/bacheca')`, [dojo]);
+await throws(() => as("I", `insert into notifiche (dojo_id, tipo, titolo) values ($1,'messaggio','Ciao')`, [dojo]), "l'istruttore non manda messaggi personalizzati");
+await throws(() => as("A", `insert into notifiche (dojo_id, tipo, titolo) values ($1,'bacheca','x')`, [dojo]), "l'allievo non crea notifiche");
+await throws(() => as("C", `insert into notifiche (dojo_id, tipo, titolo, url) values ($1,'messaggio','x','https://truffa.example')`, [dojo]), "niente link esterni nelle notifiche");
+await as("C", `insert into notifiche (dojo_id, tipo, titolo, destinatari) values ($1,'messaggio','Solo staff','staff'), ($1,'messaggio','Solo allievi','allievi')`, [dojo]);
+const titoliA = (await as("A", `select titolo from notifiche order by titolo`)).rows.map((r) => r.titolo).join("|");
+ok(titoliA === "Palestra chiusa|Solo allievi", "l'allievo riceve le notifiche per tutti e per gli allievi: " + titoliA);
+const titoliI = (await as("I", `select titolo from notifiche order by titolo`)).rows.map((r) => r.titolo).join("|");
+ok(titoliI === "Palestra chiusa|Solo staff", "l'istruttore non vede i messaggi solo per allievi: " + titoliI);
+ok((await as("C", `select count(*)::int n from notifiche`)).rows[0].n === 3, "l'admin vede tutto lo storico");
+ok((await as("X", `select count(*)::int n from notifiche`)).rows[0].n === 0, "un estraneo non vede notifiche");
+await as("A", `select registra_push($1, 'https://push.example/abc', 'k', 'a', 'Telefono')`, [dojo]);
+await throws(() => as("X", `select registra_push($1, 'https://push.example/xyz', 'k', 'a', 'x')`, [dojo]), "un estraneo non si iscrive alle notifiche del dojo");
+ok((await as("I", `select count(*)::int n from iscrizioni_push`)).rows[0].n === 0, "i dispositivi degli altri non si vedono");
+await as("I", `select registra_push($1, 'https://push.example/abc', 'k2', 'a2', 'Telefono condiviso')`, [dojo]);
+ok((await as("A", `select count(*)::int n from iscrizioni_push`)).rows[0].n === 0 && (await as("I", `select count(*)::int n from iscrizioni_push`)).rows[0].n === 1, "lo stesso telefono passa all'account collegato ora");
+await throws(() => as("A", `insert into iscrizioni_push (endpoint, dojo_id, p256dh, auth) values ('https://x', $1, 'k', 'a')`, [dojo]), "l'iscrizione si fa solo tramite registra_push");
+await as("A", `insert into notifiche_lette (dojo_id) values ($1)`, [dojo]);
+await throws(() => as("A", `insert into notifiche_lette (dojo_id, user_id) values ($1, $2)`, [dojo, U.I]), "non si segna letto per un altro");
+
 // altra società: i dati restano separati
 const dojo2 = (await as("X", `select public.crea_dojo('Altro Dojo') as id`)).rows[0].id;
 await as("X", `insert into atleti (dojo_id, nome, sesso) values ($1,'Esterno','M')`, [dojo2]);

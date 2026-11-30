@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { contestoStaff } from "@/lib/data/contesto";
 import { supabaseServer } from "@/lib/supabase/server";
 import { tipoEventoValido } from "@/lib/domain/eventi";
+import { notifica } from "@/lib/notifiche";
+import { notificaEvento } from "@/lib/domain/notifiche";
 
 export type Esito = { errore?: string } | undefined;
 
@@ -40,8 +42,10 @@ export async function salvaEvento(_: Esito, form: FormData): Promise<Esito> {
       return { errore: "Manca la tabella degli eventi: esegui supabase/migrations/0010_eventi.sql nel SQL Editor di Supabase." };
     return { errore: error.message };
   }
+  if (!id && form.get("notifica") === "on")
+    await notifica({ dojoId: c.dojo.id, ...notificaEvento(dati), autoreNome: c.nomeUtente }, { escludi: c.userId });
   revalidatePath("/eventi");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   redirect(`/eventi?mese=${dati.data_inizio.slice(0, 7)}`);
 }
 

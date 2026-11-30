@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { contestoStaff } from "@/lib/data/contesto";
 import { supabaseServer } from "@/lib/supabase/server";
+import { notifica } from "@/lib/notifiche";
+import { notificaBacheca } from "@/lib/domain/notifiche";
 
 export type Esito = { errore?: string } | undefined;
 
@@ -25,8 +27,10 @@ export async function salvaComunicazione(_: Esito, form: FormData): Promise<Esit
       return { errore: "Manca la bacheca nel database: esegui supabase/migrations/0011_bacheca.sql nel SQL Editor di Supabase." };
     return { errore: error.message };
   }
+  if (!id && form.get("notifica") === "on")
+    await notifica({ dojoId: c.dojo.id, ...notificaBacheca(titolo, testo), autoreNome: c.nomeUtente }, { escludi: c.userId });
   revalidatePath("/bacheca");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   redirect("/bacheca");
 }
 

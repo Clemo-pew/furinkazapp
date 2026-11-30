@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
-import type { Allenamento, Atleta, CertificatoMedico, Comunicazione, Evento, Incontro, KataConosciuto, Misura, Sondaggio, Valutazione } from "@/lib/domain/tipi";
+import type { Allenamento, Atleta, CertificatoMedico, Comunicazione, Evento, Incontro, KataConosciuto, Misura, Notifica, Sondaggio, Valutazione } from "@/lib/domain/tipi";
 import type { RisultatoOpzione } from "@/lib/domain/sondaggi";
 
 // Tutte le letture dal database passano da qui: se cambia lo schema,
@@ -252,4 +252,43 @@ export async function leggiSondaggio(id: string, userId: string, staff: boolean)
     foto,
     nomi,
   };
+}
+
+const CAMPI_NOTIFICA = "id, tipo, titolo, testo, url, destinatari, autore_nome, created_by, created_at";
+
+/**
+ * Notifiche rivolte all'utente (le ultime 60) e da quando sono "lette".
+ * Lo staff non vede qui i messaggi rivolti ai soli allievi (l'admin li ritrova nel pannello di invio).
+ * `null` se le tabelle non esistono ancora (migrazione 0015).
+ */
+export async function elencoNotifiche(dojoId: string, userId: string, staff: boolean): Promise<{ notifiche: Notifica[]; lettoFino: string | null } | null> {
+  const supabase = await supabaseServer();
+  let q = supabase.from("notifiche").select(CAMPI_NOTIFICA).eq("dojo_id", dojoId).order("created_at", { ascending: false }).limit(60);
+  if (staff) q = q.in("destinatari", ["tutti", "staff"]);
+  const [{ data, error }, { data: letto }] = await Promise.all([
+    q,
+    supabase.from("notifiche_lette").select("fino").eq("dojo_id", dojoId).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (error) return null;
+  return { notifiche: data as Notifica[], lettoFino: (letto?.fino as string | undefined) ?? null };
+}
+
+/** Quante notifiche non lette (escluse quelle mandate da me), per la campanella. 0 se la migrazione manca. */
+export async function contaNonLette(dojoId: string, userId: string, staff: boolean): Promise<number> {
+  const supabase = await supabaseServer();
+  const { data: letto, error: e0 } = await supabase.from("notifiche_lette").select("fino").eq("dojo_id", dojoId).eq("user_id", userId).maybeSingle();
+  if (e0) return 0;
+  let q = supabase.from("notifiche").select("id", { count: "exact", head: true }).eq("dojo_id", dojoId).or(`created_by.is.null,created_by.neq.${userId}`);
+  if (staff) q = q.in("destinatari", ["tutti", "staff"]);
+  // chi non ha mai aperto le notifiche: contano solo quelle degli ultimi 14 giorni
+  const da = (letto?.fino as string | undefined) ?? new Date(Date.now() - 14 * 864e5).toISOString();
+  const { count } = await q.gt("created_at", da);
+  return Math.min(count ?? 0, 99);
+}
+
+/** Pannello admin: ultimi messaggi personalizzati inviati. */
+export async function messaggiInviati(dojoId: string): Promise<Notifica[]> {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("notifiche").select(CAMPI_NOTIFICA).eq("dojo_id", dojoId).eq("tipo", "messaggio").order("created_at", { ascending: false }).limit(30);
+  return (data ?? []) as Notifica[];
 }

@@ -335,3 +335,18 @@ main.wrap + .piede { display: flex; justify-content: space-between; gap: 12px; p
 .opzione-foto { flex: none; width: 96px; height: 72px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; overflow: hidden; text-align: center; }
 .opzione-foto img { width: 100%; height: 100%; object-fit: cover; }
 .opzione-foto .hint { font-size: .72rem; }
+
+/* notifiche */
+.riga-notifica { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+.list > .riga-notifica:first-child { border-top: 0; }
+a.riga-notifica:hover { background: var(--soft); }
+.riga-notifica.nuova { background: color-mix(in srgb, var(--brand) 6%, var(--surface)); }
+.riga-notifica .descrizione { font-size: .92rem; }
+.icona-notifica { flex: none; width: 34px; height: 34px; border-radius: 999px; background: var(--soft); display: grid; place-items: center; font-size: 1rem; }
+.pallino-nuova { flex: none; width: 10px; height: 10px; border-radius: 999px; background: var(--aka); margin-top: 6px; }
+.campanella { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; text-decoration: none; color: inherit; font-size: 1.15rem; }
+.campanella:hover { background: var(--soft); }
+.campanella .conteggio { position: absolute; top: 1px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--aka); color: #fff; font-size: .68rem; font-weight: 800; display: grid; place-items: center; line-height: 1; border: 2px solid var(--surface); }
+.anteprima-notifica { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); max-width: 420px; }
+.anteprima-notifica img { border-radius: 8px; flex: none; }
+.invito-notifiche { border-left: 5px solid var(--brand); }
