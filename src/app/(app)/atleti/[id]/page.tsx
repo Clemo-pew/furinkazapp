@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { contesto } from "@/lib/data/contesto";
-import { elencoAllenamenti, elencoIncontri, kataConosciuti, leggiAtleta, misureDi, valutazioniDi, certificatiMedici, noteAtleta } from "@/lib/data/query";
+import { elencoAllenamenti, elencoIncontri, kataConosciuti, leggiAtleta, misureDi, valutazioniDi, certificatiMedici, noteAtleta, mioAndamento } from "@/lib/data/query";
+import { IlMioAndamento } from "@/components/IlMioAndamento";
 import { Certificato } from "@/components/Certificato";
 import { storicoKata } from "@/lib/domain/kata";
 import { KataAtleta } from "./KataAtleta";
@@ -35,7 +36,7 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
   // I permessi del database impediscono già a un atleta di leggere schede altrui.
   // tutte le letture partono insieme
   const vedeCertificato = c.staff || c.atletaId === id; // dato sanitario: solo staff e l'atleta stesso
-  const [atleta, misure, incontri, valutazioni, accesso, allenamenti, kata, certificati] = await Promise.all([
+  const [atleta, misure, incontri, valutazioni, accesso, allenamenti, kata, certificati, andamento] = await Promise.all([
     leggiAtleta(id),
     misureDi([id]),
     elencoIncontri(c.dojo.id, id),
@@ -44,6 +45,8 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
     elencoAllenamenti(c.dojo.id).catch(() => []), // diario non ancora creato
     kataConosciuti(c.dojo.id, id),
     vedeCertificato ? certificatiMedici(c.dojo.id, id) : Promise.resolve([]),
+    // gli allievi, sul proprio profilo, vedono l'andamento senza voti
+    id === c.atletaId && !c.staff ? mioAndamento(c.dojo.id) : Promise.resolve(null),
   ]);
   if (!atleta || atleta.dojo_id !== c.dojo.id) notFound();
   const note = c.staff ? await noteAtleta(id, atleta.note) : null;
@@ -82,6 +85,8 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
       {note && <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{note}</p>}
 
       {accesso && <AccessoAtleta atletaId={id} stato={accesso} nomeUtenteProposto={proponiNomeUtente(atleta.nome)} />}
+
+      {id === c.atletaId && !c.staff && <IlMioAndamento righe={andamento} />}
 
       {c.vedeValutazioni && (
       <section className="card">

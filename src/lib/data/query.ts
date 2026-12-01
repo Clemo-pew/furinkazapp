@@ -307,3 +307,11 @@ export async function messaggiInviati(dojoId: string): Promise<Notifica[]> {
   const { data: senzaNomi } = await elenco(CAMPI_NOTIFICA); // migrazione 0016 non ancora eseguita
   return (senzaNomi ?? []) as unknown as Notifica[];
 }
+
+/** Andamento delle proprie valutazioni (solo scarti dalla media personale, mai i voti). `null` se manca la migrazione 0017. */
+export async function mioAndamento(dojoId: string): Promise<import("@/lib/domain/andamento").RigaAndamento[] | null> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("mio_andamento", { p_dojo: dojoId });
+  if (error) return null;
+  return (data ?? []) as import("@/lib/domain/andamento").RigaAndamento[];
+}

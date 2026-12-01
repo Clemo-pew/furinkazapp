@@ -84,6 +84,15 @@ await throws(() => as("A", `insert into valutazioni (dojo_id, atleta_id, mese) v
 ok((await as("A", `update valutazioni set valori='{"velocita":10}' returning id`)).rows.length === 0, "l'atleta non può alzarsi i voti");
 ok((await as("I", `select count(*)::int n from valutazioni`)).rows[0].n === 2, "l'istruttore vede tutte le valutazioni");
 ok((await as("X", `select count(*)::int n from valutazioni where dojo_id=$1`, [dojo])).rows[0].n === 0, "un estraneo non vede valutazioni");
+// andamento per gli allievi: solo scarti dalla propria media, mai i voti
+await as("C", `insert into valutazioni (dojo_id, atleta_id, mese, valori) values ($1,$2,date_trunc('month', now())::date,'{"velocita":8,"tecnica":6}'), ($1,$3,date_trunc('month', now())::date,'{"velocita":3}')`, [dojo, a1, a2]);
+await as("C", `update valutazioni set mese = (date_trunc('month', now()) - interval '1 month')::date where mese='2026-10-01'`);
+const and = (await as("A", `select voce, scarto::float s from mio_andamento($1) order by mese, voce`, [dojo])).rows;
+ok(and.map((r) => `${r.voce}:${r.s}`).join() === "velocita:0,tecnica:-1,velocita:1", "l'allievo vede solo gli scarti dalla sua media: " + JSON.stringify(and));
+ok((await as("X", `select count(*)::int n from mio_andamento($1)`, [dojo])).rows[0].n === 0, "un estraneo non ha andamento");
+ok((await as("I", `select count(*)::int n from mio_andamento($1)`, [dojo])).rows[0].n === 0, "chi non ha una scheda atleta non ha andamento");
+await as("C", `delete from valutazioni where mese = date_trunc('month', now())::date`);
+await as("C", `update valutazioni set mese = '2026-10-01'`);
 
 // l'istruttore modifica misure e valutazioni
 ok((await as("I", `update misure set valori='{"peso":64}' where atleta_id=$1 returning id`, [a1])).rows.length === 1, "l'istruttore può modificare le misure");
