@@ -14,7 +14,7 @@ const meseBreve = (m: string) =>
  * Andamento delle valutazioni per l'allievo: curve senza scala né numeri, in rapporto alla sua
  * media personale. Non mostra voti e non permette confronti con altri atleti.
  */
-export function IlMioAndamento({ righe }: { righe: RigaAndamento[] | null }) {
+export function IlMioAndamento({ righe, mio = true }: { righe: RigaAndamento[] | null; mio?: boolean }) {
   if (righe === null) return null; // migrazione 0017 non ancora eseguita
   const a = calcolaAndamento(righe);
   const W = 560, H = 120;
@@ -23,11 +23,11 @@ export function IlMioAndamento({ righe }: { righe: RigaAndamento[] | null }) {
   return (
     <section className="card andamento">
       <div className="stack-s" style={{ gap: 2 }}>
-        <h3 style={{ margin: 0 }}>Il mio andamento</h3>
-        <span className="hint">Come stai crescendo rispetto a te stesso, mese dopo mese.</span>
+        <h3 style={{ margin: 0 }}>{mio ? "Il mio andamento" : "Andamento"}</h3>
+        <span className="hint">{mio ? "Come stai crescendo rispetto a te stesso, mese dopo mese." : "Come sta crescendo rispetto a sé stesso, mese dopo mese."}</span>
       </div>
       {!a ? (
-        <p className="hint">Quando l&apos;istruttore inserirà le prime valutazioni, qui vedrai il tuo andamento.</p>
+        <p className="hint">{mio ? "Quando l'istruttore inserirà le prime valutazioni, qui vedrai il tuo andamento." : "Ancora nessuna valutazione."}</p>
       ) : (
         <>
           <div className="andamento-grafico" role="img" aria-label={`Andamento generale: ${ETICHETTA_TENDENZA[a.generaleTendenza].toLowerCase()}`}>
@@ -48,7 +48,7 @@ export function IlMioAndamento({ righe }: { righe: RigaAndamento[] | null }) {
 
           {(a.forte || a.debole) && (
             <div className="andamento-punti">
-              {a.forte && <div className="punto forte"><span>Il tuo punto forte</span><b>{a.forte}</b></div>}
+              {a.forte && <div className="punto forte"><span>{mio ? "Il tuo punto forte" : "Punto forte"}</span><b>{a.forte}</b></div>}
               {a.debole && <div className="punto debole"><span>Su cui lavorare</span><b>{a.debole}</b></div>}
             </div>
           )}
@@ -72,7 +72,9 @@ export function IlMioAndamento({ righe }: { righe: RigaAndamento[] | null }) {
             })}
           </div>
           <p className="hint" style={{ margin: 0, fontSize: ".8rem" }}>
-            La linea tratteggiata è il tuo livello abituale: sopra vai meglio del solito, sotto peggio. Non mostra voti e vale solo per te.
+            {mio
+              ? "La linea tratteggiata è il tuo livello abituale: sopra vai meglio del solito, sotto peggio. Non mostra voti."
+              : "La linea tratteggiata è il suo livello abituale: mostra se migliora rispetto a sé stesso, non i voti né il confronto con gli altri."}
           </p>
         </>
       )}

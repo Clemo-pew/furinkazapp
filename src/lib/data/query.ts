@@ -315,3 +315,14 @@ export async function mioAndamento(dojoId: string): Promise<import("@/lib/domain
   if (error) return null;
   return (data ?? []) as import("@/lib/domain/andamento").RigaAndamento[];
 }
+
+/**
+ * Andamento di un atleta del dojo (solo scarti dalla sua media personale, mai i voti), visibile a tutti i membri.
+ * Se manca la migrazione 0018 ripiega sul proprio andamento (0017); `null` se non disponibile.
+ */
+export async function andamentoAtleta(dojoId: string, atletaId: string, mio: boolean): Promise<import("@/lib/domain/andamento").RigaAndamento[] | null> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("andamento_atleta", { p_dojo: dojoId, p_atleta: atletaId });
+  if (!error) return (data ?? []) as import("@/lib/domain/andamento").RigaAndamento[];
+  return mio ? mioAndamento(dojoId) : null;
+}

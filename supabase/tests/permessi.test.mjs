@@ -91,6 +91,9 @@ const and = (await as("A", `select voce, scarto::float s from mio_andamento($1) 
 ok(and.map((r) => `${r.voce}:${r.s}`).join() === "velocita:0,tecnica:-1,velocita:1", "l'allievo vede solo gli scarti dalla sua media: " + JSON.stringify(and));
 ok((await as("X", `select count(*)::int n from mio_andamento($1)`, [dojo])).rows[0].n === 0, "un estraneo non ha andamento");
 ok((await as("I", `select count(*)::int n from mio_andamento($1)`, [dojo])).rows[0].n === 0, "chi non ha una scheda atleta non ha andamento");
+const andCompagno = (await as("A", `select voce, scarto::float s from andamento_atleta($1, $2)`, [dojo, a2])).rows;
+ok(andCompagno.length === 2 && andCompagno.every((r) => r.s === 3 || r.s === -3), "l'allievo vede l'andamento di un compagno, solo come scarti: " + JSON.stringify(andCompagno));
+ok((await as("X", `select count(*)::int n from andamento_atleta($1, $2)`, [dojo, a2])).rows[0].n === 0, "un estraneo non vede l'andamento degli atleti");
 await as("C", `delete from valutazioni where mese = date_trunc('month', now())::date`);
 await as("C", `update valutazioni set mese = '2026-10-01'`);
 
