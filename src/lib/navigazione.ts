@@ -2,7 +2,7 @@ import type { Ruolo } from "@/lib/domain/tipi";
 
 // Voci del menu principale. Per aggiungere una sezione all'app:
 // 1. crea la cartella in src/app/(app)/<sezione>/page.tsx
-// 2. aggiungi qui la voce con i ruoli che possono vederla (il menu le mostra in ordine alfabetico, dopo Home).
+// 2. aggiungi qui la voce con i ruoli che possono vederla (il menu le mostra in ordine alfabetico, dopo Home e prima di Impostazioni).
 export interface VoceMenu {
   href: string;
   etichetta: string;
@@ -22,5 +22,9 @@ export const MENU: VoceMenu[] = [
   { href: "/valutazioni", etichetta: "Valutazioni", ruoli: ["admin", "istruttore"] },
 ];
 
-/** Ordine alfabetico delle voci (Home resta sempre prima, fuori da questo ordinamento). */
-export const perNome = <T extends { etichetta: string }>(voci: T[]) => [...voci].sort((a, b) => a.etichetta.localeCompare(b.etichetta, "it"));
+/** Voci sempre in fondo al menu, in questo ordine. */
+const IN_FONDO = ["Impostazioni"];
+
+/** Ordine alfabetico delle voci, con Impostazioni in fondo (Home resta sempre prima, fuori da questo ordinamento). */
+export const perNome = <T extends { etichetta: string }>(voci: T[]) =>
+  [...voci].sort((a, b) => IN_FONDO.indexOf(a.etichetta) - IN_FONDO.indexOf(b.etichetta) || a.etichetta.localeCompare(b.etichetta, "it"));
