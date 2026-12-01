@@ -14,8 +14,16 @@ const meseBreve = (m: string) =>
  * Andamento delle valutazioni per l'allievo: curve senza scala né numeri, in rapporto alla sua
  * media personale. Non mostra voti e non permette confronti con altri atleti.
  */
-export function IlMioAndamento({ righe, mio = true }: { righe: RigaAndamento[] | null; mio?: boolean }) {
-  if (righe === null) return null; // migrazione 0017 non ancora eseguita
+export function IlMioAndamento({ righe, mio = true, avvisaSeManca = false }: { righe: RigaAndamento[] | null; mio?: boolean; avvisaSeManca?: boolean }) {
+  if (righe === null) {
+    // migrazione 0017/0018 non ancora eseguita: agli allievi non si mostra niente, allo staff si spiega cosa fare
+    return avvisaSeManca ? (
+      <section className="card">
+        <h3 style={{ margin: 0 }}>Andamento</h3>
+        <p className="hint">Per vedere questo grafico esegui <span className="num">supabase/migrations/0018_andamento_squadra.sql</span> nel SQL Editor di Supabase.</p>
+      </section>
+    ) : null;
+  }
   const a = calcolaAndamento(righe);
   const W = 560, H = 120;
   const g = a ? percorso(a.generale, W, H, { pad: 10 }) : null;

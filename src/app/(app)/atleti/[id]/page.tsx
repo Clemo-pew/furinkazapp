@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { contesto } from "@/lib/data/contesto";
 import { elencoAllenamenti, elencoIncontri, kataConosciuti, leggiAtleta, misureDi, valutazioniDi, certificatiMedici, noteAtleta, andamentoAtleta } from "@/lib/data/query";
 import { IlMioAndamento } from "@/components/IlMioAndamento";
+import { SceltaVista } from "@/components/SceltaVista";
 import { Certificato } from "@/components/Certificato";
 import { storicoKata } from "@/lib/domain/kata";
 import { KataAtleta } from "./KataAtleta";
@@ -45,8 +46,8 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
     elencoAllenamenti(c.dojo.id).catch(() => []), // diario non ancora creato
     kataConosciuti(c.dojo.id, id),
     vedeCertificato ? certificatiMedici(c.dojo.id, id) : Promise.resolve([]),
-    // gli allievi vedono l'andamento (senza voti) proprio e dei compagni
-    !c.staff ? andamentoAtleta(c.dojo.id, id, id === c.atletaId) : Promise.resolve(null),
+    // andamento senza voti: lo vedono gli allievi (proprio e dei compagni) e, a richiesta, lo staff
+    andamentoAtleta(c.dojo.id, id, id === c.atletaId),
   ]);
   if (!atleta || atleta.dojo_id !== c.dojo.id) notFound();
   const note = c.staff ? await noteAtleta(id, atleta.note) : null;
@@ -86,9 +87,10 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
 
       {accesso && <AccessoAtleta atletaId={id} stato={accesso} nomeUtenteProposto={proponiNomeUtente(atleta.nome)} />}
 
-      {!c.staff && <IlMioAndamento righe={andamento} mio={id === c.atletaId} />}
+      {!c.vedeValutazioni && <IlMioAndamento righe={andamento} mio={id === c.atletaId} />}
 
       {c.vedeValutazioni && (
+      <SceltaVista andamento={<IlMioAndamento righe={andamento} mio={id === c.atletaId} avvisaSeManca />} numeri={
       <section className="card">
         <div className="testata">
           <h3>Valutazioni{valUltima && ` · ${etichettaMese(valUltima.mese)}`}</h3>
@@ -160,6 +162,7 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
           </details>
         )}
       </section>
+      } />
       )}
 
       <KataAtleta atletaId={id} conosciuti={kata} storici={storiciKata} staff={c.staff} mostraVoti={c.vedeValutazioni} />
