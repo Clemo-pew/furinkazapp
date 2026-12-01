@@ -2,8 +2,10 @@
 import { useActionState, useState } from "react";
 import { DESTINATARI, PAGINE_LINK } from "@/lib/domain/notifiche";
 import { inviaMessaggio } from "../azioni";
+import { type AtletaScelta, SceltaAtleti } from "./SceltaAtleti";
 
-export function FormMessaggio() {
+export function FormMessaggio({ atleti, preselezionati = [] }: { atleti: AtletaScelta[]; preselezionati?: string[] }) {
+  const [destinatari, setDestinatari] = useState(preselezionati.length ? "persone" : "tutti");
   const [stato, azione, attesa] = useActionState(inviaMessaggio, undefined);
   const [titolo, setTitolo] = useState("");
   const [testo, setTesto] = useState("");
@@ -20,7 +22,7 @@ export function FormMessaggio() {
           <span className="hint" style={{ textAlign: "right" }}>{testo.length}/500</span>
         </label>
         <label className="campo">A chi
-          <select id="destinatari" name="destinatari" defaultValue="tutti">
+          <select id="destinatari" name="destinatari" value={destinatari} onChange={(e) => setDestinatari(e.target.value)}>
             {DESTINATARI.map((d) => <option key={d.chiave} value={d.chiave}>{d.nome}</option>)}
           </select>
         </label>
@@ -30,6 +32,10 @@ export function FormMessaggio() {
           </select>
         </label>
       </div>
+
+      {destinatari === "persone" && (
+        <div className="griglia"><SceltaAtleti atleti={atleti} iniziali={preselezionati} /></div>
+      )}
 
       <div className="anteprima-notifica" aria-label="Anteprima">
         <img src="/icona-192.png" alt="" width={36} height={36} />

@@ -265,6 +265,17 @@ await throws(() => as("A", `insert into iscrizioni_push (endpoint, dojo_id, p256
 await as("A", `insert into notifiche_lette (dojo_id) values ($1)`, [dojo]);
 await throws(() => as("A", `insert into notifiche_lette (dojo_id, user_id) values ($1, $2)`, [dojo, U.I]), "non si segna letto per un altro");
 
+// notifiche a persone scelte
+const pers = (await as("C", `insert into notifiche (dojo_id, tipo, titolo, destinatari, destinatari_nomi) values ($1,'messaggio','Solo per te','persone','Atleta') returning id`, [dojo])).rows[0].id;
+await as("C", `insert into notifiche_destinatari (notifica_id, dojo_id, user_id) values ($1,$2,$3)`, [pers, dojo, U.A]);
+await throws(() => as("C", `insert into notifiche_destinatari (notifica_id, dojo_id, user_id) values ($1,$2,$3)`, [pers, dojo, U.X]), "non si manda a chi non è del dojo");
+await throws(() => as("I", `insert into notifiche_destinatari (notifica_id, dojo_id, user_id) values ($1,$2,$3)`, [pers, dojo, U.I]), "l'istruttore non aggiunge destinatari");
+await throws(() => as("I", `insert into notifiche (dojo_id, tipo, titolo, destinatari) values ($1,'bacheca','x','persone')`, [dojo]), "le notifiche automatiche non vanno a persone scelte");
+ok((await as("A", `select count(*)::int n from notifiche where id=$1`, [pers])).rows[0].n === 1, "il destinatario vede il messaggio personale");
+ok((await as("I", `select count(*)::int n from notifiche where id=$1`, [pers])).rows[0].n === 0, "gli altri non vedono il messaggio personale");
+ok((await as("I", `select count(*)::int n from notifiche_destinatari`)).rows[0].n === 0, "gli altri non vedono a chi è stato mandato");
+ok((await as("C", `select count(*)::int n from notifiche_destinatari where notifica_id=$1`, [pers])).rows[0].n === 1, "l'admin vede a chi l'ha mandato");
+
 // altra società: i dati restano separati
 const dojo2 = (await as("X", `select public.crea_dojo('Altro Dojo') as id`)).rows[0].id;
 await as("X", `insert into atleti (dojo_id, nome, sesso) values ($1,'Esterno','M')`, [dojo2]);

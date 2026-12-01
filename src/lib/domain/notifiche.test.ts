@@ -29,3 +29,13 @@ describe("quando", () => {
     expect(quando("2026-11-12T08:30:00Z", ora)).toBe("12/11/2026");
   });
 });
+
+import { elencoNomi } from "./notifiche";
+describe("elencoNomi", () => {
+  it("riassume i destinatari", () => {
+    expect(elencoNomi(["Marco"])).toBe("Marco");
+    expect(elencoNomi(["Marco", "Anna"])).toBe("Marco e Anna");
+    expect(elencoNomi(["Marco", "Anna", "Luca"])).toBe("Marco, Anna e Luca");
+    expect(elencoNomi(["Marco", "Anna", "Luca", "Sara", "Pia"])).toBe("Marco, Anna e altri 3");
+  });
+});

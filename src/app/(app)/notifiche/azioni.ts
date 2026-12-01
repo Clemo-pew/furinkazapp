@@ -1,8 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { contesto, contestoAdmin } from "@/lib/data/contesto";
-import { inviaProva, notifica, pushConfigurato } from "@/lib/notifiche";
-import { destinatariValidi, linkValido } from "@/lib/domain/notifiche";
+import { accountAtleti, inviaProva, notifica, pushConfigurato } from "@/lib/notifiche";
+import { destinatariValidi, elencoNomi, linkValido } from "@/lib/domain/notifiche";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export type Esito = { errore?: string; ok?: string } | undefined;
@@ -53,15 +53,29 @@ export async function inviaMessaggio(_: Esito, form: FormData): Promise<Esito> {
   if (testo.length > 500) return { errore: "Messaggio troppo lungo (max 500 caratteri)." };
   if (!linkValido(url)) return { errore: "Pagina non valida." };
   if (!destinatariValidi(destinatari)) return { errore: "Destinatari non validi." };
+  let persone: { utenti: string[]; nomi: string[] } | undefined;
+  if (destinatari === "persone") {
+    const atleti = [...new Set(form.getAll("atleti").map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    if (!atleti.length) return { errore: "Scegli almeno un atleta." };
+    persone = await accountAtleti(c.dojo.id, atleti);
+    if (!persone.utenti.length) return { errore: "Gli atleti scelti non hanno un account: non possono ricevere notifiche." };
+  }
   const esito = await notifica(
-    { dojoId: c.dojo.id, tipo: "messaggio", titolo, testo: testo || null, url: url || null, destinatari, autoreNome: c.nomeUtente },
+    {
+      dojoId: c.dojo.id, tipo: "messaggio", titolo, testo: testo || null, url: url || null, destinatari, autoreNome: c.nomeUtente,
+      utenti: persone?.utenti, nomiDestinatari: persone?.nomi.join(", "),
+    },
     { escludi: c.userId, attendi: true },
   );
-  if (esito.errore) return { errore: esito.errore === "manca la migrazione 0015" ? "Manca la migrazione 0015_notifiche.sql su Supabase." : esito.errore };
+  if (esito.errore) {
+    const migrazione = esito.errore.match(/manca la migrazione (\d+)/)?.[1];
+    return { errore: migrazione ? `Manca la migrazione ${migrazione === "0015" ? "0015_notifiche.sql" : "0016_notifiche_persone.sql"} su Supabase.` : esito.errore };
+  }
+  const a = persone ? ` a ${elencoNomi(persone.nomi)}` : "";
   revalidatePath("/notifiche", "layout");
   return {
     ok: pushConfigurato
-      ? `Messaggio inviato: arrivato su ${esito.inviati === 1 ? "1 dispositivo" : `${esito.inviati} dispositivi`}. Tutti lo trovano anche in Notifiche.`
-      : "Messaggio salvato in Notifiche. Le notifiche sul telefono partiranno dopo aver messo le chiavi VAPID su Vercel.",
+      ? `Messaggio inviato${a}: arrivato su ${esito.inviati === 1 ? "1 dispositivo" : `${esito.inviati} dispositivi`}. ${persone ? "Lo trova" + (persone.utenti.length > 1 ? "no" : "") : "Tutti lo trovano"} anche in Notifiche.`
+      : `Messaggio salvato in Notifiche${a}. Le notifiche sul telefono partiranno dopo aver messo le chiavi VAPID su Vercel.`,
   };
 }

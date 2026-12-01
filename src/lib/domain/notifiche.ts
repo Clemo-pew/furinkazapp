@@ -2,13 +2,22 @@ import { dataIt } from "./date";
 import { infoTipo } from "./eventi";
 
 export type TipoNotifica = "bacheca" | "evento" | "sondaggio" | "messaggio";
-export type Destinatari = "tutti" | "allievi" | "staff";
+export type Destinatari = "tutti" | "allievi" | "staff" | "persone";
 
 export const DESTINATARI: { chiave: Destinatari; nome: string }[] = [
   { chiave: "tutti", nome: "Tutti gli iscritti" },
   { chiave: "allievi", nome: "Solo allievi" },
   { chiave: "staff", nome: "Solo staff (admin e istruttori)" },
+  { chiave: "persone", nome: "Atleti scelti…" },
 ];
+
+/** "Marco Rossi", "Marco Rossi e Anna Bianchi", "Marco Rossi, Anna Bianchi e altri 3". */
+export function elencoNomi(nomi: string[], max = 3) {
+  if (nomi.length <= 1) return nomi[0] ?? "";
+  if (nomi.length <= max) return `${nomi.slice(0, -1).join(", ")} e ${nomi[nomi.length - 1]}`;
+  const altri = nomi.length - (max - 1);
+  return `${nomi.slice(0, max - 1).join(", ")} e altri ${altri}`;
+}
 export const destinatariValidi = (d: string): d is Destinatari => DESTINATARI.some((x) => x.chiave === d);
 
 /** Pagine dell'app a cui può portare un messaggio personalizzato. */

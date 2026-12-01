@@ -144,7 +144,9 @@ export interface Notifica {
   titolo: string;
   testo: string | null;
   url: string | null;
-  destinatari: "tutti" | "allievi" | "staff";
+  destinatari: "tutti" | "allievi" | "staff" | "persone";
+  /** Per i messaggi ad atleti scelti: i loro nomi. */
+  destinatari_nomi?: string | null;
   autore_nome: string | null;
   created_by: string | null;
   created_at: string;

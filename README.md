@@ -21,7 +21,7 @@ Tecnologie: [Next.js](https://nextjs.org) (pubblicata su [Vercel](https://vercel
    Scegli la regione *Central EU (Frankfurt)* e annota la password del database.
 2. Quando il progetto è pronto apri **SQL Editor → New query**, incolla tutto il contenuto di
    `supabase/migrations/0001_schema_iniziale.sql` e premi **Run**. Deve comparire *Success*.
-   Ripeti, in ordine, con ogni altro file della cartella (`0002_valutazioni.sql`, `0003_atleti_vedono_squadra.sql`, `0004_diario_allenamenti.sql`, `0005_kata.sql`, `0006_allievo_plus.sql`, `0007_kata_video.sql`, `0008_misure_allievi.sql`, `0009_certificati_medici.sql`, `0010_eventi.sql`, `0011_bacheca.sql`, `0012_misure_riservate.sql`, `0013_consensi_privacy.sql`, `0014_sondaggi.sql`, `0015_notifiche.sql`, …).
+   Ripeti, in ordine, con ogni altro file della cartella (`0002_valutazioni.sql`, `0003_atleti_vedono_squadra.sql`, `0004_diario_allenamenti.sql`, `0005_kata.sql`, `0006_allievo_plus.sql`, `0007_kata_video.sql`, `0008_misure_allievi.sql`, `0009_certificati_medici.sql`, `0010_eventi.sql`, `0011_bacheca.sql`, `0012_misure_riservate.sql`, `0013_consensi_privacy.sql`, `0014_sondaggi.sql`, `0015_notifiche.sql`, `0016_notifiche_persone.sql`, …).
 3. Apri **Project Settings → API** e copia i valori **Project URL** e **anon public key**
    (nei progetti nuovi si chiama *publishable key*): servono al punto 3.
 
@@ -213,4 +213,5 @@ Le notifiche arrivano sul telefono con il sistema "Web Push" del browser: gratis
    Su iPhone/iPad (iOS 16.4+) prima va aggiunta l'app alla schermata Home da Safari (Condividi → Aggiungi alla schermata Home).
 
 Partono una notifica a ogni nuovo avviso in bacheca, evento in calendario e sondaggio (si può togliere la spunta nel modulo),
-e i messaggi personalizzati che l'amministratore invia da Notifiche → **Invia un messaggio**.
+e i messaggi personalizzati che l'amministratore invia da Notifiche → **Invia un messaggio**
+a tutti, ai soli allievi, al solo staff o ad atleti scelti (anche uno solo, dal pulsante 🔔 nella scheda dell'atleta).

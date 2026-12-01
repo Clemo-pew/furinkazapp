@@ -74,7 +74,10 @@ export default async function SchedaAtleta({ params }: { params: Promise<{ id: s
           </div>
           {vedeCertificato && <div><Certificato certificato={certificati[0]} oggi={oggi()} /></div>}
         </div>
-        {c.staff && <Link className="btn small" href={`/atleti/${id}/modifica`}>Modifica dati</Link>}
+        <div className="bar">
+          {accesso?.collegato && <Link className="btn small" href={`/notifiche/invia?atleta=${id}`}>🔔 Invia notifica</Link>}
+          {c.staff && <Link className="btn small" href={`/atleti/${id}/modifica`}>Modifica dati</Link>}
+        </div>
       </div>
       {note && <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{note}</p>}
 
