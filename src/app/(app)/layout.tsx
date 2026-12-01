@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { contesto } from "@/lib/data/contesto";
 import { contaNonLette } from "@/lib/data/query";
-import { MENU } from "@/lib/navigazione";
+import { MENU, perNome } from "@/lib/navigazione";
 import { Menu } from "@/components/Menu";
 import { Logo } from "@/components/Logo";
 import { MenuMobile } from "@/components/MenuMobile";
@@ -17,8 +17,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   // Chi ha una scheda atleta (anche se istruttore) ha la voce "Il mio profilo".
   const voci = [
     { href: "/", etichetta: "Home" },
-    ...(c.atletaId ? [{ href: `/atleti/${c.atletaId}`, etichetta: "Il mio profilo" }] : []),
-    ...MENU.filter((v) => v.ruoli.includes(c.ruolo)),
+    ...perNome([
+      ...(c.atletaId ? [{ href: `/atleti/${c.atletaId}`, etichetta: "Il mio profilo" }] : []),
+      ...MENU.filter((v) => v.ruoli.includes(c.ruolo)),
+    ]),
   ];
 
   return (

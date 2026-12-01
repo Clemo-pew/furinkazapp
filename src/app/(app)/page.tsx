@@ -8,7 +8,7 @@ import { SchedaComunicazione } from "@/components/SchedaComunicazione";
 import { oggi } from "@/lib/domain/date";
 import { PREAVVISO_EVENTO_GIORNI, promemoria } from "@/lib/domain/eventi";
 import { statoCertificato } from "@/lib/domain/certificato";
-import { MENU } from "@/lib/navigazione";
+import { MENU, perNome } from "@/lib/navigazione";
 import { SchedaEvento } from "@/components/SchedaEvento";
 import { Certificato } from "@/components/Certificato";
 import { AttivaNotifiche } from "@/components/AttivaNotifiche";
@@ -50,10 +50,10 @@ export default async function Home() {
   const mioCert = !c.staff ? certificati[0] : undefined;
   const mioStato = !c.staff && c.atletaId ? statoCertificato(mioCert?.scadenza, oggiStr) : "valido";
 
-  const scorciatoie = [
+  const scorciatoie = perNome([
     ...(c.atletaId ? [{ href: `/atleti/${c.atletaId}`, etichetta: "Il mio profilo", descrizione: "Misure, kata, presenze e incontri" }] : []),
     ...MENU.filter((v) => v.ruoli.includes(c.ruolo)).map((v) => ({ ...v, descrizione: DESCRIZIONI[v.href] ?? "" })),
-  ];
+  ]);
 
   return (
     <>
