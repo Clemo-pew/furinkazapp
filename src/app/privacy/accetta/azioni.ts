@@ -26,7 +26,11 @@ export async function accettaPrivacy(_: Esito, form: FormData): Promise<Esito> {
     nome_genitore: accettatoDa === "genitore" ? nomeGenitore : null,
     accettato_il: new Date().toISOString(),
   });
-  if (error) return { errore: error.message };
+  if (error) {
+    if (/consensi_privacy/.test(error.message) && /does not exist|Could not find|schema cache/i.test(error.message))
+      return { errore: "Manca la tabella dei consensi: chi gestisce l'app deve eseguire supabase/migrations/0013_consensi_privacy.sql nel SQL Editor di Supabase." };
+    return { errore: error.message };
+  }
   revalidatePath("/", "layout");
   redirect("/");
 }
